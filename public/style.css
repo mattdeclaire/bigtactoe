@@ -438,23 +438,30 @@ a.link-button { color: var(--muted); }
   transition: stroke-dashoffset 0.7s ease-in-out;
 }
 .demo-arrows marker path { fill: var(--fg); }
+/* The finger is moved by its transform; the tap shrinks only its dot, so it stays put. */
 .demo-finger {
   position: absolute;
   left: -16px;
   top: -16px;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--fg) 35%, transparent);
-  border: 2px solid var(--fg);
   pointer-events: none;
   z-index: 4;
   opacity: 0;
   transform: translate(180px, 400px);
-  transition: transform 0.7s cubic-bezier(.5, 0, .3, 1), opacity 0.25s, scale 0.15s;
+  transition: transform 0.7s cubic-bezier(.5, 0, .3, 1), opacity 0.25s;
+}
+.demo-finger::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+  border: 2px solid var(--fg);
+  transition: scale 0.15s;
 }
 .demo-finger.shown { opacity: 1; }
-.demo-finger.tap { scale: 0.7; }
+.demo-finger.tap::before { scale: 0.7; }
 .demo-caption {
   min-height: 3em;
   margin: 14px auto 6px;
