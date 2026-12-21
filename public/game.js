@@ -410,6 +410,7 @@ else {
     document.getElementById('home-rules').innerHTML = rulesEl.querySelector('ul').innerHTML;
     document.getElementById('home-continue').hidden = !hasSaved;
     show('home');
+    import('./tutorial.js').then(({ mountTutorial }) => mountTutorial(document.getElementById('how-to-play')));
   }
 }
 if (mode === online) {

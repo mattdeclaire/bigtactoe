@@ -394,3 +394,99 @@ a.link-button { color: var(--muted); }
 .mode-choice button:hover { border-color: var(--fg); }
 .mode-choice strong { display: block; font-size: 1.15rem; margin-bottom: 4px; }
 .mode-choice span { color: var(--muted); }
+
+/* Animated how-to-play guide on the home page */
+.demo { margin: 4px 0 24px; text-align: center; }
+.demo-stage { position: relative; max-width: 360px; margin: 0 auto; }
+.demo-board .small-board.active { z-index: 1; }
+.demo-board .cell { cursor: default; display: flex; align-items: center; justify-content: center; font-size: clamp(0.7rem, 3.4vw, 1.05rem); }
+.demo-board .winner-overlay { font-size: clamp(2.5rem, 14vw, 4.5rem); }
+.demo-board .small-board.demo-spot {
+  background: var(--active);
+  box-shadow: 0 0 0 4px var(--active-ring);
+  z-index: 1;
+}
+.demo-board .small-board.demo-blocked { box-shadow: 0 0 0 4px var(--muted); }
+.demo-board .small-board.demo-blocked .winner-overlay { animation: demo-shake 0.4s 2; }
+@keyframes demo-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+.demo-pop { animation: demo-pop 0.35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes demo-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+.demo-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.demo-arrows.shown { opacity: 1; }
+.demo-arrows circle { fill: none; stroke: var(--fg); stroke-width: 3; }
+.demo-arrows .demo-arrow {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.7s ease-in-out;
+}
+.demo-arrows marker path { fill: var(--fg); }
+.demo-finger {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+  border: 2px solid var(--fg);
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transform: translate(180px, 400px);
+  transition: transform 0.7s cubic-bezier(.5, 0, .3, 1), opacity 0.25s, scale 0.15s;
+}
+.demo-finger.shown { opacity: 1; }
+.demo-finger.tap { scale: 0.7; }
+.demo-caption {
+  min-height: 3em;
+  margin: 14px auto 6px;
+  max-width: 360px;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+.demo-controls { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.demo-controls button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--cell);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.demo-pause { min-width: 5em; }
+.demo-dots { display: flex; gap: 6px; }
+.demo-dots button {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--line);
+  border: none;
+}
+.demo-dots button[aria-current="step"] { background: var(--fg); }
+@media (prefers-reduced-motion: reduce) {
+  .demo-finger, .demo-arrows .demo-arrow { transition: none; }
+  .demo-pop, .demo-board .small-board.demo-blocked .winner-overlay { animation: none; }
+}
+.home-rules { margin: 0 0 24px; }
+.home-rules summary { cursor: pointer; text-align: center; color: var(--muted); margin-bottom: 8px; }
+.home .home-rules ul { margin-bottom: 0; }
