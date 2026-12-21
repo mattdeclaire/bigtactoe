@@ -1,8 +1,8 @@
 import { newState, isPlayable, applyMove } from './logic.js';
 
 // Online games live at /g/<code>. Anything else is a two-players-one-device game.
-const roomMatch = location.pathname.match(/^\/g\/([a-z0-9]{4,12})\/?$/i);
-const roomCode = roomMatch ? roomMatch[1].toLowerCase() : null;
+const roomMatch = location.pathname.match(/^\/g\/([a-z0-9]{6})\/?$/);
+const roomCode = roomMatch ? roomMatch[1] : null;
 
 const boardEl = document.getElementById('board');
 const statusEl = document.getElementById('status');
@@ -16,6 +16,11 @@ const onlineEl = document.getElementById('online');
 const shareEl = document.getElementById('share');
 const shareLinkEl = document.getElementById('share-link');
 const copyEl = document.getElementById('copy-link');
+const joinEl = document.getElementById('join');
+const joinButtonEl = document.getElementById('join-game');
+const devicesEl = document.getElementById('devices');
+const privateLinkEl = document.getElementById('private-link');
+const copyPrivateEl = document.getElementById('copy-private');
 const playersEl = document.getElementById('players');
 const toastEl = document.getElementById('toast');
 
@@ -54,24 +59,15 @@ const local = {
 
 // --- Online play ------------------------------------------------------------
 
-// Each browser has a random id; the game room gives a seat to the first two ids it sees.
-function playerId() {
-  let id = localStorage.getItem('bigtactoe-player');
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem('bigtactoe-player', id);
-  }
-  return id;
-}
-
 const online = {
   ws: null,
   info: null, // the latest message from the server
   retry: 0,
   connected: false,
+  missing: false,
   connect() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${location.host}/api/rooms/${roomCode}/ws?player=${encodeURIComponent(playerId())}`);
+    const ws = new WebSocket(`${proto}//${location.host}/api/games/${roomCode}/ws`);
     online.ws = ws;
     ws.addEventListener('open', () => { online.retry = 0; online.connected = true; });
     ws.addEventListener('message', (e) => {
@@ -80,6 +76,10 @@ const online = {
         online.info = msg;
         state = msg.state;
         render();
+      } else if (msg.type === 'missing') {
+        online.missing = true;
+        ws.close();
+        render();
       } else if (msg.type === 'error') {
         toast(msg.message);
       }
@@ -87,6 +87,7 @@ const online = {
     ws.addEventListener('close', () => {
       online.connected = false;
       render();
+      if (online.missing) return;
       const delay = Math.min(10000, 500 * 2 ** online.retry++);
       setTimeout(online.connect, delay);
     });
@@ -97,7 +98,7 @@ const online = {
   you: () => online.info?.you ?? null,
   canPlay: () => online.connected && online.you() !== null && online.you() === state.player,
   canUndo: () => online.connected && online.you() !== null && (online.info?.moveCount ?? 0) > 0 && state.player !== online.you(),
-  canNewGame: () => online.connected && online.you() !== null && (Boolean(state.winner) || online.info?.moveCount === 0),
+  canNewGame: () => online.connected && online.you() !== null && online.info.seated.X && online.info.seated.O && (Boolean(state.winner) || online.info?.moveCount === 0),
   play: (b, c) => online.send({ type: 'move', b, c }),
   undo: () => online.send({ type: 'undo' }),
   newGame: () => online.send({ type: 'newGame' }),
@@ -115,8 +116,10 @@ function statusText() {
   }
   const where = state.nextBoard === null ? 'any open board' : 'the highlighted board';
   if (mode === online) {
+    if (online.missing) return "This game doesn't exist, or it has expired.";
     if (!online.info) return 'Connecting…';
     const you = online.you();
+    if (online.info.canJoin) return 'Join to play as ' + markSpan('O') + '.';
     if (you && !online.info.seated[you === 'X' ? 'O' : 'X']) return 'Waiting for a friend to join…';
     if (you === state.player) return `Your turn (${markSpan(you)}): play in ${where}`;
     if (you) return `Waiting for ${markSpan(state.player)} to play…`;
@@ -130,8 +133,16 @@ function renderOnline() {
   const info = online.info;
   const you = online.you();
   const them = you === 'X' ? 'O' : 'X';
-  shareEl.hidden = Boolean(info && you && info.seated[them]);
+  shareEl.hidden = !info?.invite;
+  joinEl.hidden = !info?.canJoin;
+  if (info?.invite) shareLinkEl.value = `${location.origin}/g/${roomCode}/join/${info.invite}`;
+  devicesEl.hidden = !info?.seatToken;
+  if (info?.seatToken) privateLinkEl.value = `${location.origin}/g/${roomCode}/p/${info.seatToken}`;
   const parts = [];
+  if (online.missing) {
+    playersEl.innerHTML = '';
+    return;
+  }
   if (!online.connected) parts.push('<span class="offline">Reconnecting…</span>');
   if (info) {
     if (you) {
@@ -234,12 +245,21 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-document.getElementById('play-online').addEventListener('click', () => {
-  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  const code = Array.from(bytes, (n) => alphabet[n % alphabet.length]).join('');
-  location.href = `/g/${code}`;
-});
+document.getElementById('play-online').addEventListener('click', () => { location.href = '/new'; });
+
+// Takes the open seat with the invite this browser was given, then reconnects as that player.
+async function joinGame() {
+  joinButtonEl.disabled = true;
+  try {
+    const res = await fetch(`/api/games/${roomCode}/join`, { method: 'POST' });
+    if (!res.ok) toast((await res.text()) || "Couldn't join this game.");
+  } catch {
+    toast("Couldn't reach the game. Try again.");
+  }
+  joinButtonEl.disabled = false;
+  online.retry = 0;
+  online.ws?.close(); // the close handler reconnects, now with the seat cookie
+}
 
 async function copyLink(input, { share = false } = {}) {
   try {
@@ -257,8 +277,9 @@ async function copyLink(input, { share = false } = {}) {
 if (mode === online) {
   document.getElementById('play-online').hidden = true;
   document.getElementById('play-local').hidden = false;
-  shareLinkEl.value = location.origin + location.pathname;
   copyEl.addEventListener('click', () => copyLink(shareLinkEl, { share: true }));
+  copyPrivateEl.addEventListener('click', () => copyLink(privateLinkEl));
+  joinButtonEl.addEventListener('click', joinGame);
   online.connect();
 }
 render();

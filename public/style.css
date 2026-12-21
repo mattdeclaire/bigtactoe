@@ -276,7 +276,7 @@ h1 { margin: 0 0 8px; }
   background: var(--bg);
   color: var(--fg);
 }
-#copy-link {
+#copy-link, #join-game {
   font: inherit;
   font-weight: 600;
   padding: 8px 14px;
@@ -312,3 +312,17 @@ a.link-button { color: var(--muted); }
 }
 .toast[hidden] { display: none; }
 
+
+.devices { margin-top: 16px; text-align: left; color: var(--muted); }
+.devices summary { cursor: pointer; color: var(--fg); }
+.devices p { margin: 8px 0; }
+#copy-private {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--cell);
+  color: var(--fg);
+  cursor: pointer;
+}

@@ -14,15 +14,24 @@ Tic tac toe, nested. The big board has a small tic tac toe board in each of its 
 
 - `public/` is the site: `index.html`, `style.css`, `game.js` (the UI) and `logic.js` (the rules, shared with the server).
 - `src/worker.js` is a Cloudflare Worker. It serves `public/` as static assets and runs online games.
-- Each online game is a room at `/g/<code>`. The browser opens a WebSocket to `/api/rooms/<code>/ws?player=<id>`, which is handled by one `GameRoom` Durable Object per room. The room keeps the list of moves, checks every move with `logic.js`, and sends the game to everyone connected.
-- The first two browsers to open a room take X and O (each browser keeps a random player id in `localStorage`); anyone after that watches. After a finished game, "New game" swaps sides.
+- Each online game is a room with a six-letter code, backed by one `GameRoom` Durable Object. The room keeps the list of moves and a secret token for each seat, checks every move with `logic.js`, and sends the game to everyone connected. After a finished game, "New game" swaps sides.
+- There are no accounts. A browser's seat is an HttpOnly cookie, `seat_<code>`, holding that seat's token. Without it you watch.
+
+### Links
+
+- `/new` starts a game. You take X and land on the game page.
+- `/g/<code>` is the game link. Anyone can open it to watch, and players with a seat cookie play.
+- `/g/<code>/join/<invite>` is the invite for the second player. It saves the invite in a cookie and redirects to the game link, where a "Join the game" button takes the O seat (`POST /api/games/<code>/join`). The button step means a chat app fetching the link for a preview can't use the invite up. Once used, the invite stops working.
+- `/g/<code>/p/<token>` is a player's private link, shown under "Play on your other devices". Opening it on a phone or another computer sets that seat's cookie and redirects to the game link, so the secret never stays in the address bar or browser history and the URL people see and share is always the plain game link.
 - Rooms are deleted 30 days after their last move.
+
+The browser connects to `/api/games/<code>/ws`; the Worker passes the seat and invite cookies on to the room.
 
 ### WebSocket messages
 
 Client to server: `{ "type": "move", "b": 0-8, "c": 0-8 }`, `{ "type": "undo" }` (your own last move, before the other player moves), `{ "type": "newGame" }` (once the game is over).
 
-Server to client: `{ "type": "state", state, you: "X" | "O" | null, moveCount, seated: {X, O}, online: {X, O}, watchers }` after every change, and `{ "type": "error", message }` when a request is refused.
+Server to client: `{ "type": "state", state, you: "X" | "O" | null, moveCount, seated: {X, O}, online: {X, O}, watchers }` after every change (players also get `seatToken` and, until O joins, `invite`; a browser holding the invite gets `canJoin: true`), `{ "type": "missing" }` for a code with no game, and `{ "type": "error", message }` when a request is refused.
 
 ## Running it
 

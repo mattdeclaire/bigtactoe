@@ -11,11 +11,15 @@
     <h1>Big Tac Toe</h1>
     <section id="online" class="online" hidden>
       <div id="share" class="share">
-        <p>Send this link to a friend to play together:</p>
+        <p>Send this invite to a friend to play together:</p>
         <div class="share-row">
-          <input id="share-link" type="text" readonly aria-label="Game link">
+          <input id="share-link" type="text" readonly aria-label="Invite link">
           <button id="copy-link" type="button">Copy link</button>
         </div>
+      </div>
+      <div id="join" class="share" hidden>
+        <p>You've been invited to this game.</p>
+        <button id="join-game" type="button">Join the game</button>
       </div>
       <p id="players" class="players" aria-live="polite"></p>
     </section>
@@ -39,6 +43,14 @@
       <button id="play-online" type="button" class="link-button">Play a friend online</button>
       <a id="play-local" class="link-button" href="/" hidden>Play on this device instead</a>
     </p>
+    <details id="devices" class="devices" hidden>
+      <summary>Play on your other devices</summary>
+      <p>Open this link on your phone or another computer to pick up your side of this game. Keep it to yourself: anyone with it can play as you.</p>
+      <div class="share-row">
+        <input id="private-link" type="text" readonly aria-label="Your private link">
+        <button id="copy-private" type="button">Copy</button>
+      </div>
+    </details>
     <div id="toast" class="toast" role="status" hidden></div>
     <details class="rules">
       <summary>How to play</summary>

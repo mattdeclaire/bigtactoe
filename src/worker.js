@@ -1,37 +1,128 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyMove, replay } from '../public/logic.js';
 
-// Static files in public/ are served by Workers Assets. Online games live at /g/<code>
-// (the single-page fallback serves index.html there), and each game's browser
-// connects to /api/rooms/<code>/ws, which is backed by one GameRoom Durable Object.
+// Links:
+//   /new                       start a game; you take X and land on the game page
+//   /g/<code>                  the game page. Your seat comes from a cookie, so anyone else just watches.
+//   /g/<code>/join/<invite>    the invite for the second player
+//   /g/<code>/p/<seat token>   a player's private link, to pick up their seat on another device
+// The invite and private links set a cookie and redirect straight to /g/<code>, so the
+// secret never sits in the address bar or browser history. The invite only takes the
+// O seat when the person presses "Join" on the game page (POST /api/games/<code>/join),
+// so a chat app fetching the link for a preview can't use it up.
 
-const ROOM_RE = /^[a-z0-9]{4,12}$/;
-const IDLE_MS = 30 * 24 * 60 * 60 * 1000; // forget a room 30 days after its last activity
+const CODE_RE = /^[a-z0-9]{6}$/;
+const TOKEN_RE = /^[a-z0-9]{8,40}$/;
+const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+const IDLE_MS = 30 * 24 * 60 * 60 * 1000; // forget a game 30 days after its last activity
+
+function randomString(n) {
+  const bytes = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
+}
+
+function readCookie(request, name) {
+  const header = request.headers.get('Cookie') || '';
+  for (const part of header.split(';')) {
+    const [k, v] = part.trim().split('=');
+    if (k === name && TOKEN_RE.test(v || '')) return v;
+  }
+  return null;
+}
+
+const seatCookie = (code) => `seat_${code}`;
+const inviteCookie = (code) => `invite_${code}`;
+const readSeat = (request, code) => readCookie(request, seatCookie(code));
+
+function cookie(request, name, value, maxAge) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
+}
+
+function redirectToGame(request, code, cookies = []) {
+  const headers = new Headers({ Location: `/g/${code}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  for (const c of cookies) headers.append('Set-Cookie', c);
+  return new Response(null, { status: 302, headers });
+}
+
+const seatCookieFor = (request, code, token) => cookie(request, seatCookie(code), token, IDLE_MS / 1000);
+
+function room(env, code) {
+  return env.ROOMS.get(env.ROOMS.idFromName(code));
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const m = url.pathname.match(/^\/api\/rooms\/([^/]+)\/ws$/);
-    if (m) {
-      const code = m[1].toLowerCase();
-      if (!ROOM_RE.test(code)) return new Response('Bad room code', { status: 400 });
-      if (request.headers.get('Upgrade') !== 'websocket') {
-        return new Response('Expected a WebSocket', { status: 426 });
+    const parts = url.pathname.split('/').filter(Boolean);
+
+    if (url.pathname === '/new') {
+      for (let i = 0; i < 5; i++) {
+        const code = randomString(6);
+        const token = await room(env, code).create();
+        if (token) return redirectToGame(request, code, [seatCookieFor(request, code, token)]);
       }
-      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
+      return new Response('Could not start a game, try again.', { status: 503 });
     }
+
+    if (parts[0] === 'g' && CODE_RE.test(parts[1] || '')) {
+      const code = parts[1];
+      if (parts.length === 2) {
+        // The game page. Renew the seat cookie so it lasts as long as the game does.
+        const page = await env.ASSETS.fetch(new Request(new URL('/', url), request));
+        const token = readSeat(request, code);
+        if (!token) return page;
+        const res = new Response(page.body, page);
+        res.headers.append('Set-Cookie', seatCookieFor(request, code, token));
+        res.headers.set('Cache-Control', 'no-store');
+        return res;
+      }
+      if (parts.length === 4 && parts[2] === 'join' && TOKEN_RE.test(parts[3])) {
+        // Someone who already has a seat here keeps it, rather than picking up the invite.
+        if (readSeat(request, code)) return redirectToGame(request, code);
+        return redirectToGame(request, code, [cookie(request, inviteCookie(code), parts[3], 7 * 24 * 60 * 60)]);
+      }
+      if (parts.length === 4 && parts[2] === 'p' && TOKEN_RE.test(parts[3])) {
+        const valid = await room(env, code).isSeatToken(parts[3]);
+        return redirectToGame(request, code, valid ? [seatCookieFor(request, code, parts[3])] : []);
+      }
+      return redirectToGame(request, code);
+    }
+
+    if (parts[0] === 'api' && parts[1] === 'games' && CODE_RE.test(parts[2] || '') && parts.length === 4) {
+      const code = parts[2];
+      if (parts[3] === 'ws') {
+        if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+        const headers = new Headers(request.headers);
+        headers.set('X-Seat-Token', readSeat(request, code) || '');
+        headers.set('X-Invite', readCookie(request, inviteCookie(code)) || '');
+        return room(env, code).fetch(new Request(request, { headers }));
+      }
+      if (parts[3] === 'join' && request.method === 'POST') {
+        if (readSeat(request, code)) return new Response('You already have a seat in this game.', { status: 409 });
+        const invite = readCookie(request, inviteCookie(code));
+        const token = invite && (await room(env, code).join(invite));
+        const headers = new Headers({ 'Cache-Control': 'no-store' });
+        headers.append('Set-Cookie', cookie(request, inviteCookie(code), '', 0));
+        if (!token) return new Response('That invite has already been used.', { status: 409, headers });
+        headers.append('Set-Cookie', seatCookieFor(request, code, token));
+        return new Response(null, { status: 204, headers });
+      }
+    }
+
     return new Response('Not found', { status: 404 });
   },
 };
 
-// One Durable Object per game room. It holds the moves and who sits in which seat,
+// One Durable Object per game. It holds the moves and the secret token for each seat,
 // checks every move, and sends the game to everyone connected.
 export class GameRoom extends DurableObject {
   async load() {
-    if (!this.room) {
-      this.room = (await this.ctx.storage.get('room')) ?? { moves: [], seats: { X: null, O: null } };
-      this.state = replay(this.room.moves);
+    if (this.room === undefined) {
+      this.room = (await this.ctx.storage.get('room')) ?? null;
+      this.state = this.room ? replay(this.room.moves) : null;
     }
+    return this.room;
   }
 
   async save() {
@@ -42,46 +133,69 @@ export class GameRoom extends DurableObject {
   async alarm() {
     await this.ctx.storage.deleteAll();
     this.room = null;
+    this.state = null;
     for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'Game expired');
   }
 
-  seatFor(playerId) {
-    if (playerId && this.room.seats.X === playerId) return 'X';
-    if (playerId && this.room.seats.O === playerId) return 'O';
+  // Returns X's seat token, or null if this code is already in use.
+  async create() {
+    if (await this.load()) return null;
+    this.room = {
+      moves: [],
+      seats: { X: randomString(24), O: null },
+      invite: randomString(12),
+    };
+    this.state = replay([]);
+    await this.save();
+    return this.room.seats.X;
+  }
+
+  // Claims the O seat with the invite. Returns its seat token, or null if the invite is wrong or used.
+  async join(invite) {
+    const room = await this.load();
+    if (!room || room.seats.O || room.invite !== invite) return null;
+    room.seats.O = randomString(24);
+    room.invite = null;
+    await this.save();
+    this.broadcast();
+    return room.seats.O;
+  }
+
+  async isSeatToken(token) {
+    const room = await this.load();
+    return Boolean(room && (room.seats.X === token || room.seats.O === token));
+  }
+
+  seatFor(token) {
+    if (!token || !this.room) return null;
+    if (this.room.seats.X === token) return 'X';
+    if (this.room.seats.O === token) return 'O';
     return null;
   }
 
   async fetch(request) {
     await this.load();
-    const playerId = (new URL(request.url).searchParams.get('player') || '').slice(0, 64);
-    if (!playerId) return new Response('Missing player id', { status: 400 });
-
-    // The first two players to open the game take X and O; anyone after that watches.
-    const { seats } = this.room;
-    if (!this.seatFor(playerId)) {
-      const free = !seats.X ? 'X' : !seats.O ? 'O' : null;
-      if (free) {
-        seats[free] = playerId;
-        await this.save();
-      }
-    }
-
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    pair[1].serializeAttachment({ playerId });
-    this.broadcast();
+    pair[1].serializeAttachment({
+      token: request.headers.get('X-Seat-Token') || null,
+      invite: request.headers.get('X-Invite') || null,
+    });
+    if (this.room) this.broadcast();
+    else pair[1].send(JSON.stringify({ type: 'missing' }));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
   async webSocketMessage(ws, data) {
-    await this.load();
-    const seat = this.seatFor(ws.deserializeAttachment()?.playerId);
+    if (!(await this.load())) return;
+    const seat = this.seatFor(ws.deserializeAttachment()?.token);
     let msg;
     try { msg = JSON.parse(data); } catch { return; }
     if (!seat) return this.sendError(ws, 'You are watching this game.');
 
     const { room } = this;
     if (msg.type === 'move') {
+      if (!room.seats.O) return this.sendError(ws, 'Wait for your friend to join.');
       if (this.state.player !== seat) return this.sendError(ws, "It's not your turn.");
       const next = applyMove(this.state, msg.b, msg.c);
       if (!next) return this.sendError(ws, "You can't play there.");
@@ -93,6 +207,7 @@ export class GameRoom extends DurableObject {
       room.moves.pop();
       this.state = replay(room.moves);
     } else if (msg.type === 'newGame') {
+      if (!room.seats.X || !room.seats.O) return this.sendError(ws, 'Wait for your friend to join.');
       if (!this.state.winner && room.moves.length) return this.sendError(ws, 'Finish this game first.');
       // Swap sides so the other player goes first next time.
       room.seats = { X: room.seats.O, O: room.seats.X };
@@ -105,7 +220,10 @@ export class GameRoom extends DurableObject {
     this.broadcast();
   }
 
-  webSocketClose() { this.broadcast(); }
+  webSocketClose(ws, code) {
+    try { ws.close(code === 1005 ? 1000 : code); } catch {}
+    this.broadcast();
+  }
   webSocketError() { this.broadcast(); }
 
   sendError(ws, message) {
@@ -115,7 +233,7 @@ export class GameRoom extends DurableObject {
   broadcast() {
     if (!this.room) return;
     const sockets = this.ctx.getWebSockets().filter((s) => s.readyState === WebSocket.OPEN);
-    const seatOf = (s) => this.seatFor(s.deserializeAttachment()?.playerId);
+    const seatOf = (s) => this.seatFor(s.deserializeAttachment()?.token);
     const online = { X: false, O: false };
     let watchers = 0;
     for (const s of sockets) {
@@ -132,7 +250,15 @@ export class GameRoom extends DurableObject {
       watchers,
     };
     for (const s of sockets) {
-      try { s.send(JSON.stringify({ ...base, you: seatOf(s) })); } catch {}
+      const you = seatOf(s);
+      const msg = { ...base, you };
+      if (you) {
+        msg.seatToken = this.room.seats[you]; // for the "play on your other devices" link
+        if (this.room.invite) msg.invite = this.room.invite;
+      } else if (this.room.invite && s.deserializeAttachment()?.invite === this.room.invite) {
+        msg.canJoin = true; // this browser holds the invite and can take the open seat
+      }
+      try { s.send(JSON.stringify(msg)); } catch {}
     }
   }
 }
