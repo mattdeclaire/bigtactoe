@@ -221,8 +221,7 @@ export function mountTutorial(root) {
         boardEl.children[c].classList.remove('demo-blocked');
       }
       t.render();
-      await t.wait(blocked ? 300 : 1400, id);
-      arrows.classList.remove('shown');
+      // The arrow stays up so the reader can study the jump.
     },
   };
 
@@ -249,6 +248,9 @@ export function mountTutorial(root) {
 
   root.querySelector('.demo-prev').addEventListener('click', () => go(scene - 1));
   root.querySelector('.demo-next').addEventListener('click', () => go(scene + 1));
+  // An arrow drawn for one size would point at the wrong place after a resize.
+  const resizer = new ResizeObserver(() => arrows.classList.remove('shown'));
+  resizer.observe(stage);
   root.querySelector('.demo-replay').addEventListener('click', () => go(scene));
 
   // Play the first step when the guide scrolls into view.
