@@ -250,3 +250,65 @@ h1 { margin: 0 0 8px; }
   cursor: pointer;
 }
 #undo:disabled { opacity: 0.45; cursor: default; }
+
+#reset:disabled, #play-again:disabled { opacity: 0.45; cursor: default; }
+
+/* Online play */
+.online { margin: 8px 0 4px; }
+.share {
+  background: var(--cell);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  margin-bottom: 8px;
+}
+.share p { margin: 0 0 8px; }
+.share[hidden] { display: none; }
+.share-row { display: flex; gap: 8px; }
+.share-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+#copy-link {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: none;
+  background: var(--fg);
+  color: var(--bg);
+  cursor: pointer;
+}
+.players { margin: 0; color: var(--muted); min-height: 1.3em; }
+.players .offline { color: var(--x); }
+
+/* While waiting for the other player, the board stays lit but can't be clicked. */
+.big-board.their-turn .small-board.active { animation: none; box-shadow: 0 0 0 3px var(--active-ring); }
+.big-board.their-turn .cell { cursor: default; }
+
+.mode-switch { margin: 14px 0 0; }
+.mode-switch .link-button { display: inline; margin: 0; }
+.mode-switch [hidden] { display: none; }
+a.link-button { color: var(--muted); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--fg);
+  color: var(--bg);
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  z-index: 20;
+}
+.toast[hidden] { display: none; }
+

@@ -1,0 +1,23 @@
+{
+  "name": "bigtactoe",
+  "version": "1.0.0",
+  "description": "Tic tac toe, nested. The big board has a small tic tac toe board in each of its nine cells. Two players share one device.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattdeclaire/bigtactoe.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/mattdeclaire/bigtactoe/issues"
+  },
+  "homepage": "https://github.com/mattdeclaire/bigtactoe#readme",
+  "devDependencies": {
+    "wrangler": "^4.176.1"
+  }
+}

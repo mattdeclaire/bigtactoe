@@ -4,11 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Big Tac Toe</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <main>
     <h1>Big Tac Toe</h1>
+    <section id="online" class="online" hidden>
+      <div id="share" class="share">
+        <p>Send this link to a friend to play together:</p>
+        <div class="share-row">
+          <input id="share-link" type="text" readonly aria-label="Game link">
+          <button id="copy-link" type="button">Copy link</button>
+        </div>
+      </div>
+      <p id="players" class="players" aria-live="polite"></p>
+    </section>
     <p id="status" aria-live="polite"></p>
     <div class="board-wrap">
       <div id="board" class="big-board" role="grid" aria-label="Big Tac Toe board"></div>
@@ -25,6 +35,11 @@
       <button id="undo" type="button" title="Undo (Ctrl/Cmd+Z)">Undo</button>
       <button id="reset" type="button">New game</button>
     </div>
+    <p class="mode-switch">
+      <button id="play-online" type="button" class="link-button">Play a friend online</button>
+      <a id="play-local" class="link-button" href="/" hidden>Play on this device instead</a>
+    </p>
+    <div id="toast" class="toast" role="status" hidden></div>
     <details class="rules">
       <summary>How to play</summary>
       <ul>
@@ -37,6 +52,6 @@
       </ul>
     </details>
   </main>
-  <script src="game.js"></script>
+  <script type="module" src="/game.js"></script>
 </body>
 </html>
