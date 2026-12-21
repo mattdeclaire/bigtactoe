@@ -47,6 +47,16 @@ function redirectToGame(request, code, cookies = []) {
 
 const seatCookieFor = (request, code, token) => cookie(request, seatCookie(code), token, IDLE_MS / 1000);
 
+// Creates a room under a fresh code. Returns { code, token } with the host's seat token.
+async function startGame(env, options) {
+  for (let i = 0; i < 5; i++) {
+    const code = randomString(6);
+    const token = await room(env, code).create(options);
+    if (token) return { code, token };
+  }
+  return null;
+}
+
 function room(env, code) {
   return env.ROOMS.get(env.ROOMS.idFromName(code));
 }
@@ -57,12 +67,31 @@ export default {
     const parts = url.pathname.split('/').filter(Boolean);
 
     if (url.pathname === '/new') {
-      for (let i = 0; i < 5; i++) {
-        const code = randomString(6);
-        const token = await room(env, code).create();
-        if (token) return redirectToGame(request, code, [seatCookieFor(request, code, token)]);
+      const code = await startGame(env, {});
+      if (!code) return new Response('Could not start a game, try again.', { status: 503 });
+      return redirectToGame(request, code.code, [seatCookieFor(request, code.code, code.token)]);
+    }
+
+    // Takes a game played on one device online: { moves: [[b, c], ...], seat: 'X' | 'O' }.
+    if (url.pathname === '/api/games' && request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch { body = null; }
+      const moves = body?.moves;
+      const seat = body?.seat;
+      if (!Array.isArray(moves) || moves.length > 81 || (seat !== 'X' && seat !== 'O') ||
+          !moves.every((m) => Array.isArray(m) && m.length === 2)) {
+        return new Response('Bad game', { status: 400 });
       }
-      return new Response('Could not start a game, try again.', { status: 503 });
+      let state = replay([]);
+      for (const [b, c] of moves) {
+        state = applyMove(state, b, c);
+        if (!state) return new Response('Bad game', { status: 400 });
+      }
+      const started = await startGame(env, { moves, seat });
+      if (!started) return new Response('Could not start a game, try again.', { status: 503 });
+      const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      headers.append('Set-Cookie', seatCookieFor(request, started.code, started.token));
+      return new Response(JSON.stringify({ code: started.code }), { headers });
     }
 
     if (parts[0] === 'g' && CODE_RE.test(parts[1] || '')) {
@@ -137,28 +166,32 @@ export class GameRoom extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'Game expired');
   }
 
-  // Returns X's seat token, or null if this code is already in use.
-  async create() {
+  // Sets up a new game, optionally continuing one played on one device. The host takes
+  // `seat`; the invite is for the other one. Returns the host's seat token, or null if
+  // this code is already in use.
+  async create({ moves = [], seat = 'X' } = {}) {
     if (await this.load()) return null;
     this.room = {
-      moves: [],
-      seats: { X: randomString(24), O: null },
+      moves,
+      seats: { X: null, O: null },
       invite: randomString(12),
     };
-    this.state = replay([]);
+    this.room.seats[seat] = randomString(24);
+    this.state = replay(moves);
     await this.save();
-    return this.room.seats.X;
+    return this.room.seats[seat];
   }
 
-  // Claims the O seat with the invite. Returns its seat token, or null if the invite is wrong or used.
+  // Claims the open seat with the invite. Returns its seat token, or null if the invite is wrong or used.
   async join(invite) {
     const room = await this.load();
-    if (!room || room.seats.O || room.invite !== invite) return null;
-    room.seats.O = randomString(24);
+    const open = !room ? null : !room.seats.X ? 'X' : !room.seats.O ? 'O' : null;
+    if (!open || room.invite !== invite) return null;
+    room.seats[open] = randomString(24);
     room.invite = null;
     await this.save();
     this.broadcast();
-    return room.seats.O;
+    return room.seats[open];
   }
 
   async isSeatToken(token) {
@@ -195,7 +228,7 @@ export class GameRoom extends DurableObject {
 
     const { room } = this;
     if (msg.type === 'move') {
-      if (!room.seats.O) return this.sendError(ws, 'Wait for your friend to join.');
+      if (!room.seats.X || !room.seats.O) return this.sendError(ws, 'Wait for your friend to join.');
       if (this.state.player !== seat) return this.sendError(ws, "It's not your turn.");
       const next = applyMove(this.state, msg.b, msg.c);
       if (!next) return this.sendError(ws, "You can't play there.");

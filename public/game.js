@@ -1,4 +1,4 @@
-import { newState, isPlayable, applyMove } from './logic.js';
+import { newState, isPlayable, applyMove, replay } from './logic.js';
 
 // Online games live at /g/<code>. Anything else is a two-players-one-device game.
 const roomMatch = location.pathname.match(/^\/g\/([a-z0-9]{6})\/?$/);
@@ -33,7 +33,12 @@ let dismissedFor = null; // the finished game whose game-over card was dismissed
 
 // --- Local play -------------------------------------------------------------
 
+// A game on one device has no URL. Its moves are kept in localStorage so a reload
+// doesn't lose it, and so it can be moved online later.
+const LOCAL_KEY = 'bigtactoe-local';
+
 const local = {
+  moves: [],
   history: [],
   canUndo: () => local.history.length > 0,
   canNewGame: () => true,
@@ -42,18 +47,42 @@ const local = {
     const next = applyMove(state, b, c);
     if (!next) return;
     local.history.push(state);
+    local.moves.push([b, c]);
     state = next;
+    local.save();
     render();
   },
   undo() {
     if (!local.history.length) return;
     state = local.history.pop();
+    local.moves.pop();
+    local.save();
     render();
   },
   newGame() {
     local.history = [];
+    local.moves = [];
     state = newState();
+    local.save();
     render();
+  },
+  save() {
+    try {
+      if (local.moves.length) localStorage.setItem(LOCAL_KEY, JSON.stringify(local.moves));
+      else localStorage.removeItem(LOCAL_KEY);
+    } catch {}
+  },
+  restore() {
+    let moves = [];
+    try { moves = JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch {}
+    if (!Array.isArray(moves)) return;
+    for (const [b, c] of moves) {
+      const next = applyMove(state, b, c);
+      if (!next) break;
+      local.history.push(state);
+      local.moves.push([b, c]);
+      state = next;
+    }
   },
 };
 
@@ -119,7 +148,7 @@ function statusText() {
     if (online.missing) return "This game doesn't exist, or it has expired.";
     if (!online.info) return 'Connecting…';
     const you = online.you();
-    if (online.info.canJoin) return 'Join to play as ' + markSpan('O') + '.';
+    if (online.info.canJoin) return `Join to play as ${markSpan(online.info.seated.X ? 'O' : 'X')}.`;
     if (you && !online.info.seated[you === 'X' ? 'O' : 'X']) return 'Waiting for a friend to join…';
     if (you === state.player) return `Your turn (${markSpan(you)}): play in ${where}`;
     if (you) return `Waiting for ${markSpan(state.player)} to play…`;
@@ -135,7 +164,7 @@ function renderOnline() {
   const them = you === 'X' ? 'O' : 'X';
   shareEl.hidden = !info?.invite;
   joinEl.hidden = !info?.canJoin;
-  if (info?.invite) shareLinkEl.value = `${location.origin}/g/${roomCode}/join/${info.invite}`;
+  if (info?.invite) showInvite(`${location.origin}/g/${roomCode}/join/${info.invite}`);
   devicesEl.hidden = !info?.seatToken;
   if (info?.seatToken) privateLinkEl.value = `${location.origin}/g/${roomCode}/p/${info.seatToken}`;
   const parts = [];
@@ -245,7 +274,56 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-document.getElementById('play-online').addEventListener('click', () => { location.href = '/new'; });
+// --- Going online -------------------------------------------------------------
+
+const goOnlineEl = document.getElementById('go-online');
+const goOnlineTextEl = document.getElementById('go-online-text');
+
+document.getElementById('play-online').addEventListener('click', () => {
+  goOnlineTextEl.textContent = local.moves.length && !state.winner
+    ? 'Move this game online to finish it on two devices. Which side are you?'
+    : 'Start a game online. Which side do you want?';
+  goOnlineEl.showModal();
+});
+document.getElementById('go-online-cancel').addEventListener('click', () => goOnlineEl.close());
+for (const btn of goOnlineEl.querySelectorAll('[data-seat]')) {
+  btn.addEventListener('click', () => goOnline(btn.dataset.seat));
+}
+
+async function goOnline(seat) {
+  for (const b of goOnlineEl.querySelectorAll('button')) b.disabled = true;
+  try {
+    const moves = state.winner ? [] : local.moves;
+    const res = await fetch('/api/games', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ moves, seat }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const { code } = await res.json();
+    local.moves = [];
+    local.save(); // the game lives online now
+    location.href = `/g/${code}`;
+  } catch {
+    toast("Couldn't start an online game. Try again.");
+    for (const b of goOnlineEl.querySelectorAll('button')) b.disabled = false;
+  }
+}
+
+// Shows the invite link and a QR code for it, so the other player can scan it.
+let invitedLink = null;
+async function showInvite(link) {
+  shareLinkEl.value = link;
+  if (link === invitedLink) return;
+  invitedLink = link;
+  try {
+    const { default: qrcode } = await import('/vendor/qrcode.mjs');
+    const qr = qrcode(0, 'M');
+    qr.addData(link);
+    qr.make();
+    document.getElementById('invite-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: 'QR code for the invite link' });
+  } catch {}
+}
 
 // Takes the open seat with the invite this browser was given, then reconnects as that player.
 async function joinGame() {
@@ -281,5 +359,8 @@ if (mode === online) {
   copyPrivateEl.addEventListener('click', () => copyLink(privateLinkEl));
   joinButtonEl.addEventListener('click', joinGame);
   online.connect();
+}
+else {
+  local.restore();
 }
 render();

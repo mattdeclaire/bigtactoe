@@ -11,7 +11,8 @@
     <h1>Big Tac Toe</h1>
     <section id="online" class="online" hidden>
       <div id="share" class="share">
-        <p>Send this invite to a friend to play together:</p>
+        <p>Send this invite to a friend, or have them scan the code:</p>
+        <div id="invite-qr" class="invite-qr"></div>
         <div class="share-row">
           <input id="share-link" type="text" readonly aria-label="Invite link">
           <button id="copy-link" type="button">Copy link</button>
@@ -40,7 +41,7 @@
       <button id="reset" type="button">New game</button>
     </div>
     <p class="mode-switch">
-      <button id="play-online" type="button" class="link-button">Play a friend online</button>
+      <button id="play-online" type="button" class="link-button">Play online</button>
       <a id="play-local" class="link-button" href="/" hidden>Play on this device instead</a>
     </p>
     <details id="devices" class="devices" hidden>
@@ -51,6 +52,14 @@
         <button id="copy-private" type="button">Copy</button>
       </div>
     </details>
+    <dialog id="go-online" class="go-online">
+      <p id="go-online-text"></p>
+      <div class="seat-choice">
+        <button type="button" data-seat="X" class="mark-x">X</button>
+        <button type="button" data-seat="O" class="mark-o">O</button>
+      </div>
+      <button id="go-online-cancel" type="button" class="link-button">Cancel</button>
+    </dialog>
     <div id="toast" class="toast" role="status" hidden></div>
     <details class="rules">
       <summary>How to play</summary>
