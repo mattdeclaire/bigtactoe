@@ -44,4 +44,9 @@ Then open http://localhost:8787. Local two-player mode also works by opening `pu
 
 ## Hosting
 
-Deployed to Cloudflare Workers with `npx wrangler deploy`, on the custom domain bigtactoe.declaire.com (set in `wrangler.jsonc`). The `declaire.com` zone has to be on the same Cloudflare account for the custom domain to attach.
+Every push to `main` deploys to Cloudflare Workers through `.github/workflows/deploy.yml`, on the custom domain bigtactoe.declaire.com (set in `wrangler.jsonc`). It needs two repository Actions secrets:
+
+- `CLOUDFLARE_API_TOKEN`: a token made from the "Edit Cloudflare Workers" template, limited to the account that holds `declaire.com` and to the `declaire.com` zone.
+- `CLOUDFLARE_ACCOUNT_ID`: that account's ID.
+
+You can also run the deploy by hand from the Actions tab ("Deploy to Cloudflare", Run workflow), or locally with `npx wrangler deploy`.
