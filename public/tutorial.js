@@ -38,16 +38,9 @@ const SCENES = [
     text: 'X goes first, and can play in any square of any board.',
     setup: () => newState(),
     async play(t) {
-      await t.wait(700);
-      await t.move(4, 2);
-    },
-  },
-  {
-    text: 'X played in the top-right square, so O must play in the top-right board.',
-    setup: () => newState(),
-    async play(t) {
-      await t.wait(500);
+      await t.wait(900);
       await t.move(4, 2, { hideNext: true });
+      t.say('X played in the top-right square, so O must play in the top-right board.');
       await t.send(4, 2);
     },
   },
@@ -161,6 +154,7 @@ export function mountTutorial(root) {
         boardEl.appendChild(small);
       }
     },
+    say(text) { caption.textContent = text; },
     spot(b) {
       [...boardEl.children].forEach((el, i) => el.classList.toggle('demo-spot', i === b));
     },
