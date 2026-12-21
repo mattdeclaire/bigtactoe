@@ -83,7 +83,6 @@ const SCENES = [
     async play(t) {
       await t.wait(700);
       await t.move(4, 4);
-      await t.wait(2200);
     },
   },
 ];
@@ -103,14 +102,13 @@ export function mountTutorial(root) {
       <button type="button" class="demo-prev" aria-label="Previous step">&#8249;</button>
       <div class="demo-dots"></div>
       <button type="button" class="demo-next" aria-label="Next step">&#8250;</button>
-      <button type="button" class="demo-pause"></button>
+      <button type="button" class="demo-replay">Replay</button>
     </div>`;
   const stage = root.querySelector('.demo-stage');
   const boardEl = root.querySelector('.demo-board');
   const arrows = root.querySelector('.demo-arrows');
   const finger = root.querySelector('.demo-finger');
   const caption = root.querySelector('.demo-caption');
-  const pauseEl = root.querySelector('.demo-pause');
   const dotsEl = root.querySelector('.demo-dots');
   const dots = SCENES.map((_, i) => {
     const dot = document.createElement('button');
@@ -124,9 +122,6 @@ export function mountTutorial(root) {
   let state = newState();
   let scene = 0;
   let run = 0; // bumped to cancel whatever scene is playing
-  let playing = !reduced.matches;
-  let visible = false;
-  let done = false; // the current scene has played to the end
 
   const speed = () => (reduced.matches ? 0.25 : 1);
 
@@ -238,51 +233,32 @@ export function mountTutorial(root) {
 
   async function go(i) {
     const id = ++run;
-    done = false;
     scene = (i + SCENES.length) % SCENES.length;
     clearEffects();
     state = SCENES[scene].setup();
     caption.textContent = SCENES[scene].text;
     dots.forEach((d, j) => d.setAttribute('aria-current', j === scene ? 'step' : 'false'));
     t.render();
+    // Each step plays once and waits there; the reader moves on when ready.
     try {
       await SCENES[scene].play(t);
-      await t.wait(scene === 1 ? 1200 : 2000, id);
     } catch (e) {
-      if (e instanceof Cancelled) return;
-      throw e;
+      if (!(e instanceof Cancelled)) throw e;
     }
-    if (id !== run) return;
-    done = true;
-    if (playing && visible) go(scene + 1);
-  }
-
-  function setPlaying(on) {
-    playing = on;
-    pauseEl.textContent = on ? 'Pause' : 'Play';
-    pauseEl.setAttribute('aria-pressed', String(!on));
-    // A paused scene that already played out moves on to the next one.
-    if (on && visible && done) go(scene + 1);
   }
 
   root.querySelector('.demo-prev').addEventListener('click', () => go(scene - 1));
   root.querySelector('.demo-next').addEventListener('click', () => go(scene + 1));
-  pauseEl.addEventListener('click', () => setPlaying(!playing));
+  root.querySelector('.demo-replay').addEventListener('click', () => go(scene));
 
-  // Start when the guide scrolls into view, and stop when it leaves.
-  let started = false;
-  new IntersectionObserver(([entry]) => {
-    const was = visible;
-    visible = entry.isIntersecting;
-    if (visible && !started) {
-      started = true;
-      go(0);
-    } else if (visible && !was && playing) {
-      go(scene);
-    }
-  }, { threshold: 0.4 }).observe(stage);
+  // Play the first step when the guide scrolls into view.
+  const starter = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    starter.disconnect();
+    go(0);
+  }, { threshold: 0.4 });
+  starter.observe(stage);
 
-  setPlaying(playing);
   state = SCENES[0].setup();
   caption.textContent = SCENES[0].text;
   t.render({ free: false });

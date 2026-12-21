@@ -472,7 +472,7 @@ a.link-button { color: var(--muted); }
   padding: 4px 12px;
   cursor: pointer;
 }
-.demo-pause { min-width: 5em; }
+.demo-replay { min-width: 5em; }
 .demo-dots { display: flex; gap: 6px; }
 .demo-dots button {
   width: 12px;
