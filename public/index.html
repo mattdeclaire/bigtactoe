@@ -4,11 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Big Tac Toe</title>
-  <link rel="stylesheet" href="/style.css">
+  <script>
+    // The site normally runs at the root of its own domain, but a static copy on GitHub
+    // Pages serves it from a /public/ folder. Relative links below resolve from here.
+    // The stylesheet and script are added here too, after <base>, so the browser never
+    // fetches them from the wrong folder on a page like /g/<code>.
+    { const base = document.createElement('base');
+      base.href = location.pathname.match(/^.*\/public\//)?.[0] ?? '/';
+      const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'style.css' });
+      const js = Object.assign(document.createElement('script'), { type: 'module', src: 'game.js' });
+      document.head.append(base, css);
+      addEventListener('DOMContentLoaded', () => document.head.append(js)); }
+  </script>
 </head>
 <body>
   <main>
-    <h1><a href="/">Big Tac Toe</a></h1>
+    <h1><a href="./">Big Tac Toe</a></h1>
     <section id="home" class="home" hidden>
       <p class="intro">Tic tac toe, nested. Every cell of the big board is a small board, and where you play decides where your opponent goes next.</p>
       <h2>How to play</h2>
@@ -17,8 +28,8 @@
         <summary>Read the rules</summary>
         <ul id="home-rules"></ul>
       </details>
-      <a class="cta" href="/new">Start a new game</a>
-      <a id="home-continue" class="link-button" href="/new#continue" hidden>Continue your game on this device</a>
+      <a class="cta" href="new">Start a new game</a>
+      <a id="home-continue" class="link-button" href="new#continue" hidden>Continue your game on this device</a>
     </section>
     <section id="new-game" class="new-game" hidden>
       <h2>How do you want to play?</h2>
@@ -31,6 +42,7 @@
           <strong>Online</strong>
           <span>Each of you plays on your own phone or computer.</span>
         </button>
+        <p id="online-unavailable" class="online-unavailable" hidden>Online play isn't available on this copy of the site yet.</p>
       </div>
       <button id="continue-local" type="button" class="link-button" hidden>Continue your game on this device</button>
     </section>
@@ -68,7 +80,7 @@
     </div>
     <p class="mode-switch">
       <button id="play-online" type="button" class="link-button">Play online</button>
-      <a id="play-local" class="link-button" href="/new" hidden>Start a new game</a>
+      <a id="play-local" class="link-button" href="new" hidden>Start a new game</a>
     </p>
     <details id="devices" class="devices" hidden>
       <summary>Play on your other devices</summary>
@@ -100,6 +112,5 @@
       </ul>
     </details>
   </main>
-  <script type="module" src="/game.js"></script>
 </body>
 </html>

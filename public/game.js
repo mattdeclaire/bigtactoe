@@ -2,6 +2,14 @@ import { newState, isPlayable, applyMove, replay } from './logic.js';
 
 // Pages: / is the home page, /new picks how to play (a game on this device is played
 // right there), and online games live at /g/<code>.
+// A static copy of the site (GitHub Pages) serves it from a folder, with no server for
+// online games; index.html sets <base> to that folder.
+const BASE = new URL(document.baseURI).pathname;
+const staticCopy = BASE !== '/';
+// The static copy has no /new page, so its links to it use ?page=new instead.
+if (staticCopy) {
+  for (const a of document.querySelectorAll('a[href^="new"]')) a.href = '?page=new' + a.hash;
+}
 const roomMatch = location.pathname.match(/^\/g\/([a-z0-9]{6})\/?$/);
 const roomCode = roomMatch ? roomMatch[1] : null;
 
@@ -327,7 +335,7 @@ async function showInvite(link) {
   if (link === invitedLink) return;
   invitedLink = link;
   try {
-    const { default: qrcode } = await import('/vendor/qrcode.mjs');
+    const { default: qrcode } = await import('./vendor/qrcode.mjs');
     const qr = qrcode(0, 'M');
     qr.addData(link);
     qr.make();
@@ -362,6 +370,7 @@ async function copyLink(input, { share = false } = {}) {
   }
 }
 
+if (staticCopy) document.getElementById('play-online').hidden = true;
 if (mode === online) {
   document.getElementById('play-online').hidden = true;
   document.getElementById('play-local').hidden = false;
@@ -371,7 +380,9 @@ if (mode === online) {
   online.connect();
 }
 else {
-  const page = location.pathname.replace(/\/+$/, '') || '/';
+  const path = new URLSearchParams(location.search).get('page') === 'new'
+    ? '/new' : '/' + location.pathname.slice(BASE.length);
+  const page = path.replace(/\/+$/, '') || '/';
   const hasSaved = (() => { try { return Boolean(localStorage.getItem(LOCAL_KEY)); } catch { return false; } })();
   const views = { home: document.getElementById('home'), newGame: document.getElementById('new-game') };
   const show = (name) => {
@@ -391,6 +402,8 @@ else {
   if (page === '/new') {
     document.getElementById('choose-local').addEventListener('click', () => playLocal(false));
     document.getElementById('choose-online').addEventListener('click', () => askSide(false));
+    document.getElementById('choose-online').disabled = staticCopy;
+    document.getElementById('online-unavailable').hidden = !staticCopy;
     const cont = document.getElementById('continue-local');
     cont.hidden = !hasSaved;
     cont.addEventListener('click', () => playLocal(true));
@@ -399,7 +412,7 @@ else {
     let playing = false;
     try { playing = reloaded && sessionStorage.getItem('bigtactoe-playing') === '1'; } catch {}
     if ((location.hash === '#continue' || playing) && hasSaved) {
-      history.replaceState(null, '', '/new');
+      history.replaceState(null, '', staticCopy ? '?page=new' : '/new');
       playLocal(true);
     } else {
       try { sessionStorage.removeItem('bigtactoe-playing'); } catch {}

@@ -497,3 +497,5 @@ a.link-button { color: var(--muted); }
 .home-rules { margin: 0 0 24px; }
 .home-rules summary { cursor: pointer; text-align: center; color: var(--muted); margin-bottom: 8px; }
 .home .home-rules ul { margin-bottom: 0; }
+.mode-choice button:disabled { opacity: 0.5; cursor: not-allowed; }
+.online-unavailable { margin: 0; color: var(--muted); text-align: center; }

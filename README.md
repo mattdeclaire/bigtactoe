@@ -52,3 +52,5 @@ Every push to `main` deploys to Cloudflare Workers through `.github/workflows/de
 - `CLOUDFLARE_ACCOUNT_ID`: that account's ID.
 
 You can also run the deploy by hand from the Actions tab ("Deploy to Cloudflare", Run workflow), or locally with `npx wrangler deploy`.
+
+GitHub Pages also serves a static copy from the root of `main` at https://mattdeclaire.github.io/bigtactoe/. The root `index.html` redirects to `public/`, and the page detects the folder: links resolve from it, `/new` becomes `?page=new`, and online play is turned off, since there is no server there. Games on one device work the same.
