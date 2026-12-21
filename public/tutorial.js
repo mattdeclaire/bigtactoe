@@ -44,10 +44,10 @@ const SCENES = [
   },
   {
     text: 'X played in the top-right square, so O must play in the top-right board.',
-    setup: () => applyMove(newState(), 4, 2),
+    setup: () => newState(),
     async play(t) {
-      t.render({ hideNext: true });
       await t.wait(500);
+      await t.move(4, 2, { hideNext: true });
       await t.send(4, 2);
     },
   },
