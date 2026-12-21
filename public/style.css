@@ -43,6 +43,7 @@ main {
 }
 
 h1 { margin: 0 0 8px; }
+h1 a { color: inherit; text-decoration: none; }
 
 #status {
   min-height: 1.5em;
@@ -357,3 +358,39 @@ a.link-button { color: var(--muted); }
 }
 .seat-choice button:hover { border-color: currentColor; }
 .seat-choice button:disabled { opacity: 0.45; cursor: default; }
+
+/* Home page and new game page */
+.home, .new-game { text-align: left; }
+.home[hidden], .new-game[hidden], #game[hidden], .rules[hidden], .home [hidden], .new-game [hidden] { display: none; }
+.intro { font-size: 1.1rem; line-height: 1.5; margin: 8px 0 20px; text-align: center; }
+.home h2, .new-game h2 { font-size: 1.2rem; margin: 0 0 8px; }
+.new-game h2 { text-align: center; margin: 16px 0 16px; }
+.home ul { margin: 0 0 24px; padding-left: 1.2em; line-height: 1.5; }
+.home li { margin-bottom: 6px; }
+.cta {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 14px 32px;
+  border-radius: 10px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-decoration: none;
+}
+.home .link-button, .new-game .link-button { margin-top: 14px; }
+.mode-choice { display: grid; gap: 12px; }
+.mode-choice button {
+  font: inherit;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--cell);
+  color: var(--fg);
+  cursor: pointer;
+}
+.mode-choice button:hover { border-color: var(--fg); }
+.mode-choice strong { display: block; font-size: 1.15rem; margin-bottom: 4px; }
+.mode-choice span { color: var(--muted); }

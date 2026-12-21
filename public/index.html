@@ -8,7 +8,29 @@
 </head>
 <body>
   <main>
-    <h1>Big Tac Toe</h1>
+    <h1><a href="/">Big Tac Toe</a></h1>
+    <section id="home" class="home" hidden>
+      <p class="intro">Tic tac toe, nested. Every cell of the big board is a small board, and where you play decides where your opponent goes next.</p>
+      <h2>How to play</h2>
+      <ul id="home-rules"></ul>
+      <a class="cta" href="/new">Start a new game</a>
+      <a id="home-continue" class="link-button" href="/new#continue" hidden>Continue your game on this device</a>
+    </section>
+    <section id="new-game" class="new-game" hidden>
+      <h2>How do you want to play?</h2>
+      <div class="mode-choice">
+        <button id="choose-local" type="button">
+          <strong>On this device</strong>
+          <span>Take turns with a friend next to you.</span>
+        </button>
+        <button id="choose-online" type="button">
+          <strong>Online</strong>
+          <span>Each of you plays on your own phone or computer.</span>
+        </button>
+      </div>
+      <button id="continue-local" type="button" class="link-button" hidden>Continue your game on this device</button>
+    </section>
+    <div id="game" hidden>
     <section id="online" class="online" hidden>
       <div id="share" class="share">
         <p>Send this invite to a friend, or have them scan the code:</p>
@@ -42,7 +64,7 @@
     </div>
     <p class="mode-switch">
       <button id="play-online" type="button" class="link-button">Play online</button>
-      <a id="play-local" class="link-button" href="/" hidden>Play on this device instead</a>
+      <a id="play-local" class="link-button" href="/new" hidden>Start a new game</a>
     </p>
     <details id="devices" class="devices" hidden>
       <summary>Play on your other devices</summary>
@@ -52,6 +74,7 @@
         <button id="copy-private" type="button">Copy</button>
       </div>
     </details>
+    </div>
     <dialog id="go-online" class="go-online">
       <p id="go-online-text"></p>
       <div class="seat-choice">
@@ -61,7 +84,7 @@
       <button id="go-online-cancel" type="button" class="link-button">Cancel</button>
     </dialog>
     <div id="toast" class="toast" role="status" hidden></div>
-    <details class="rules">
+    <details id="rules" class="rules" hidden>
       <summary>How to play</summary>
       <ul>
         <li>The big board has a small tic tac toe board in each of its 9 cells.</li>

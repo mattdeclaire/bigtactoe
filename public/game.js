@@ -1,6 +1,7 @@
 import { newState, isPlayable, applyMove, replay } from './logic.js';
 
-// Online games live at /g/<code>. Anything else is a two-players-one-device game.
+// Pages: / is the home page, /new picks how to play (a game on this device is played
+// right there), and online games live at /g/<code>.
 const roomMatch = location.pathname.match(/^\/g\/([a-z0-9]{6})\/?$/);
 const roomCode = roomMatch ? roomMatch[1] : null;
 
@@ -23,6 +24,8 @@ const privateLinkEl = document.getElementById('private-link');
 const copyPrivateEl = document.getElementById('copy-private');
 const playersEl = document.getElementById('players');
 const toastEl = document.getElementById('toast');
+const gameEl = document.getElementById('game');
+const rulesEl = document.getElementById('rules');
 
 function markSpan(p) {
   return `<span class="mark-${p.toLowerCase()}">${p}</span>`;
@@ -279,12 +282,17 @@ document.addEventListener('keydown', (e) => {
 const goOnlineEl = document.getElementById('go-online');
 const goOnlineTextEl = document.getElementById('go-online-text');
 
-document.getElementById('play-online').addEventListener('click', () => {
-  goOnlineTextEl.textContent = local.moves.length && !state.winner
+let carryMoves = false; // whether going online takes the game on this device with it
+
+function askSide(carry) {
+  carryMoves = carry && local.moves.length > 0 && !state.winner;
+  goOnlineTextEl.textContent = carryMoves
     ? 'Move this game online to finish it on two devices. Which side are you?'
     : 'Start a game online. Which side do you want?';
   goOnlineEl.showModal();
-});
+}
+
+document.getElementById('play-online').addEventListener('click', () => askSide(true));
 document.getElementById('go-online-cancel').addEventListener('click', () => goOnlineEl.close());
 for (const btn of goOnlineEl.querySelectorAll('[data-seat]')) {
   btn.addEventListener('click', () => goOnline(btn.dataset.seat));
@@ -293,7 +301,7 @@ for (const btn of goOnlineEl.querySelectorAll('[data-seat]')) {
 async function goOnline(seat) {
   for (const b of goOnlineEl.querySelectorAll('button')) b.disabled = true;
   try {
-    const moves = state.winner ? [] : local.moves;
+    const moves = carryMoves ? local.moves : [];
     const res = await fetch('/api/games', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -301,8 +309,10 @@ async function goOnline(seat) {
     });
     if (!res.ok) throw new Error(await res.text());
     const { code } = await res.json();
-    local.moves = [];
-    local.save(); // the game lives online now
+    if (carryMoves) {
+      local.moves = [];
+      local.save(); // the game lives online now
+    }
     location.href = `/g/${code}`;
   } catch {
     toast("Couldn't start an online game. Try again.");
@@ -361,6 +371,49 @@ if (mode === online) {
   online.connect();
 }
 else {
-  local.restore();
+  const page = location.pathname.replace(/\/+$/, '') || '/';
+  const hasSaved = (() => { try { return Boolean(localStorage.getItem(LOCAL_KEY)); } catch { return false; } })();
+  const views = { home: document.getElementById('home'), newGame: document.getElementById('new-game') };
+  const show = (name) => {
+    views.home.hidden = name !== 'home';
+    views.newGame.hidden = name !== 'newGame';
+    gameEl.hidden = name !== 'game';
+    rulesEl.hidden = name !== 'game';
+  };
+  const playLocal = (resume) => {
+    try { sessionStorage.setItem('bigtactoe-playing', '1'); } catch {} // a reload keeps playing
+    if (resume) local.restore();
+    else local.newGame();
+    show('game');
+    render();
+  };
+
+  if (page === '/new') {
+    document.getElementById('choose-local').addEventListener('click', () => playLocal(false));
+    document.getElementById('choose-online').addEventListener('click', () => askSide(false));
+    const cont = document.getElementById('continue-local');
+    cont.hidden = !hasSaved;
+    cont.addEventListener('click', () => playLocal(true));
+    // Reloading mid-game keeps playing; opening /new afresh asks again.
+    const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+    let playing = false;
+    try { playing = reloaded && sessionStorage.getItem('bigtactoe-playing') === '1'; } catch {}
+    if ((location.hash === '#continue' || playing) && hasSaved) {
+      history.replaceState(null, '', '/new');
+      playLocal(true);
+    } else {
+      try { sessionStorage.removeItem('bigtactoe-playing'); } catch {}
+      show('newGame');
+    }
+  } else {
+    try { sessionStorage.removeItem('bigtactoe-playing'); } catch {}
+    document.getElementById('home-rules').innerHTML = rulesEl.querySelector('ul').innerHTML;
+    document.getElementById('home-continue').hidden = !hasSaved;
+    show('home');
+  }
+}
+if (mode === online) {
+  gameEl.hidden = false;
+  rulesEl.hidden = false;
 }
 render();

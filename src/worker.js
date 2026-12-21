@@ -2,13 +2,14 @@ import { DurableObject } from 'cloudflare:workers';
 import { applyMove, replay } from '../public/logic.js';
 
 // Links:
-//   /new                       start a game; you take X and land on the game page
+//   /                          home page: how to play, and a button to start a game
+//   /new                       choose a game on this device or online; online creates the game and goes to /g/<code>
 //   /g/<code>                  the game page. Your seat comes from a cookie, so anyone else just watches.
 //   /g/<code>/join/<invite>    the invite for the second player
 //   /g/<code>/p/<seat token>   a player's private link, to pick up their seat on another device
 // The invite and private links set a cookie and redirect straight to /g/<code>, so the
 // secret never sits in the address bar or browser history. The invite only takes the
-// O seat when the person presses "Join" on the game page (POST /api/games/<code>/join),
+// open seat when the person presses "Join" on the game page (POST /api/games/<code>/join),
 // so a chat app fetching the link for a preview can't use it up.
 
 const CODE_RE = /^[a-z0-9]{6}$/;
@@ -66,13 +67,10 @@ export default {
     const url = new URL(request.url);
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (url.pathname === '/new') {
-      const code = await startGame(env, {});
-      if (!code) return new Response('Could not start a game, try again.', { status: 503 });
-      return redirectToGame(request, code.code, [seatCookieFor(request, code.code, code.token)]);
-    }
+    // The new game page: pick a game on this device or online (which then POSTs /api/games).
+    if (url.pathname === '/new') return env.ASSETS.fetch(new Request(new URL('/', url), request));
 
-    // Takes a game played on one device online: { moves: [[b, c], ...], seat: 'X' | 'O' }.
+    // Starts an online game, optionally carrying over a game played on one device: { moves: [[b, c], ...], seat: 'X' | 'O' }.
     if (url.pathname === '/api/games' && request.method === 'POST') {
       let body;
       try { body = await request.json(); } catch { body = null; }

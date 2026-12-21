@@ -19,9 +19,9 @@ Tic tac toe, nested. The big board has a small tic tac toe board in each of its 
 
 ### Links
 
-- `/` is a game on one device. It has no URL of its own; its moves are kept in `localStorage` so a reload doesn't lose it.
-- "Play online" asks which side you are, then moves the current game (or a fresh one) online with `POST /api/games` (`{ moves, seat }`) and opens its game page. The invite is shown as a link and a QR code so the other player can scan it.
-- `/new` starts an empty online game with you as X.
+- `/` is the home page: how to play, and a "Start a new game" button.
+- `/new` asks how you want to play. "On this device" plays right there, with no URL of its own; its moves are kept in `localStorage` (a reload resumes it, and the home page offers to continue it). "Online" asks which side you want, creates the game with `POST /api/games` and goes to its game link, where the invite flow begins.
+- A game on this device can still move online later with "Play online": pick your side, and the moves carry over (`POST /api/games` with `{ moves, seat }`). The invite is shown as a link and a QR code so the other player can scan it.
 - `/g/<code>` is the game link. Anyone can open it to watch, and players with a seat cookie play.
 - `/g/<code>/join/<invite>` is the invite for the other player. It saves the invite in a cookie and redirects to the game link, where a "Join the game" button takes the open seat (`POST /api/games/<code>/join`). The button step means a chat app fetching the link for a preview can't use the invite up. Once used, the invite stops working.
 - `/g/<code>/p/<token>` is a player's private link, shown under "Play on your other devices". Opening it on a phone or another computer sets that seat's cookie and redirects to the game link, so the secret never stays in the address bar or browser history and the URL people see and share is always the plain game link.
