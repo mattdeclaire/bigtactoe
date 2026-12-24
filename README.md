@@ -2,6 +2,8 @@
 
 Tic tac toe, nested. The big board has a small tic tac toe board in each of its nine cells. Play two players on one device, or start an online game and send the link to a friend.
 
+Play at https://bigtactoe.declaire.com.
+
 ## Rules
 
 - Players take turns placing X or O in a cell of any small board they're allowed to play in. X goes first.
